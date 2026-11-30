@@ -10,7 +10,7 @@ It can be difficult to keep track of focused work and regular breaks without int
 
 The welcome screen starts a 30-minute work session by default, or lets you choose a duration from 1 to 999 minutes. The terminal displays the remaining time and progress while the Bash countdown loop handles keyboard input. When work ends, a five-minute break starts automatically and the program exits after it completes.
 
-During work, you can also start a five-minute break with `b`; afterward, the work timer returns to its remaining time. Space pauses or resumes the current timer, `r` resets the current phase, and `q` exits. Resetting preserves the running or paused state.
+During work, you can also start a five-minute break with `b`; afterward, the work timer returns to its remaining time. Press `w` during a break to return to work early. For an on-demand break, work resumes with its previous remaining time and pause state; for an automatic break after completed work, a new work session starts. Space pauses or resumes the current timer, `r` resets the current phase, and `q` exits. Resetting preserves the running or paused state.
 
 ![System diagram showing the welcome screen, work timer, optional and automatic breaks, and terminal rendering](docs/system-diagram.svg)
 

@@ -80,7 +80,7 @@ render_countdown() {
 	if [[ $label == Work ]]; then
 		render_line "$((label_row + 7))" '[b] Break   [q] Quit' "$dim_color"
 	else
-		render_line "$((label_row + 7))" '[q] Quit' "$dim_color"
+		render_line "$((label_row + 7))" '[w] Work   [q] Quit' "$dim_color"
 	fi
 }
 
@@ -89,7 +89,7 @@ render_countdown() {
 countdown() {
 	local label=$1 duration=$2
 	local end_time=$((SECONDS + duration))
-	local remaining=$duration key read_status
+	local remaining=$duration key read_status break_status
 	local paused=0
 
 	printf '\033[2J\033[H' # clear the screen at the start of the countdown loop
@@ -137,10 +137,17 @@ countdown() {
 						(( remaining < 0 )) && remaining=0
 					fi
 					if (( remaining > 0 )); then
-						countdown 'Break' "$break_seconds" || return 1
+						countdown 'Break' "$break_seconds"
+						break_status=$?
+						(( break_status == 1 )) && return 1
 						end_time=$((SECONDS + remaining))
 						printf '\033[2J\033[H'
 					fi
+				fi
+				;;
+			w|W)
+				if [[ $label == Break ]]; then
+					return 2
 				fi
 				;;
 			q|Q) return 1 ;;
@@ -210,10 +217,18 @@ show_welcome
 while IFS= read -rsn1 key; do
 	case $key in
 		'')
-			if countdown 'Work' "$((session_minutes * 60))" && countdown 'Break' "$break_seconds"; then
-				printf '\033[2J\033[H'
-				render_line "$((rows / 2 > 0 ? rows / 2 : 1))" 'BREAK COMPLETE' "$break_color"
-			fi
+			while countdown 'Work' "$((session_minutes * 60))"; do
+				countdown 'Break' "$break_seconds"
+				break_status=$?
+				if (( break_status == 2 )); then
+					continue
+				fi
+				if (( break_status == 0 )); then
+					printf '\033[2J\033[H'
+					render_line "$((rows / 2 > 0 ? rows / 2 : 1))" 'BREAK COMPLETE' "$break_color"
+				fi
+				break
+			done
 			break
 			;;
 		e|E)

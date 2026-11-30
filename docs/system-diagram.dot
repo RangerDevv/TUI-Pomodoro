@@ -15,9 +15,10 @@ digraph pomodoro {
     user -> welcome;
     welcome -> work [label="Enter"];
     work -> extra_break [label="b"];
-    extra_break -> work [label="resume remaining work"];
+    extra_break -> work [label="finish or w: resume work"];
     work -> final_break [label="work completes"];
-    final_break -> complete;
+    final_break -> work [label="w: new work session", constraint=false];
+    final_break -> complete [label="break completes"];
     user -> work [label="Space / r / q", constraint=false];
     user -> extra_break [label="Space / r / q", constraint=false];
     user -> final_break [label="Space / r / q", constraint=false];
