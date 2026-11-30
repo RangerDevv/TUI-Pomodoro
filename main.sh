@@ -5,8 +5,17 @@ if [[ ! -t 0 || ! -t 1 ]]; then
 	exit 1
 fi
 
+# TUI toolkit for rendering the terminal interface
+
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-source "$script_dir/lib/prompts.bash"
+toolkit_path="$script_dir/lib/prompts.bash"
+if [[ ! -r $toolkit_path ]]; then
+	printf 'Cannot read Bash TUI Toolkit: %s\n' "$toolkit_path" >&2
+	exit 1
+fi
+source "$toolkit_path"
+
+break_seconds=300
 
 title=(
 	'TTTTT U   U III        PPPP                           _                 '
@@ -33,49 +42,64 @@ render_line() {
 	printf '\033[2K%*s%s%s%s' "$padding" '' "$color" "$text" "$reset_color"
 }
 
-countdown() {
-	local label=$1
-	local end_time=$((SECONDS + $2))
-	local remaining=$2 display key read_status filled empty bar status phase_color
-	local paused=0
+# render the countdown timer and status
+
+render_countdown() {
+	local label=$1 remaining=$2 duration=$3 paused=$4
 	local label_row=$(( (rows - 8) / 2 ))
+	local display filled empty bar status phase_color
 	(( label_row < 1 )) && label_row=1
 	phase_color=$work_color
 	[[ $label == Break ]] && phase_color=$break_color
 
+	printf -v display '%02d:%02d' "$((remaining / 60))" "$((remaining % 60))"
+	filled=$(( (duration - remaining) * 20 / duration ))
+	printf -v bar '%*s' "$filled" ''
+	bar=${bar// /#}
+	printf -v empty '%*s' "$((20 - filled))" ''
+	bar="${bar}${empty// /-}"
+	if (( paused )); then
+		status='PAUSED'
+	else
+		status='IN PROGRESS'
+	fi
+
+	# clear the screen before rendering (use of the TUI toolkit)
 	printf '\033[2J\033[H'
+
+	render_line "$label_row" 'T U I - P O M O D O R O' "$dim_color"
+	render_line "$((label_row + 1))" "-- $label --" "$phase_color"
+	render_line "$((label_row + 2))" "$display" "$bold_color"
+	render_line "$((label_row + 3))" "[$bar]" "$phase_color"
+	render_line "$((label_row + 4))" "$status" "$dim_color"
+	if (( paused )); then
+		render_line "$((label_row + 6))" '[Space] Resume   [r] Reset' "$reset_color"
+	else
+		render_line "$((label_row + 6))" '[Space] Pause    [r] Reset' "$reset_color"
+	fi
+	if [[ $label == Work ]]; then
+		render_line "$((label_row + 7))" '[b] Break   [q] Quit' "$dim_color"
+	else
+		render_line "$((label_row + 7))" '[q] Quit' "$dim_color"
+	fi
+}
+
+# countdown timer loop for a given label and duration
+
+countdown() {
+	local label=$1 duration=$2
+	local end_time=$((SECONDS + duration))
+	local remaining=$duration key read_status
+	local paused=0
+
+	printf '\033[2J\033[H' # clear the screen at the start of the countdown loop
 
 	while :; do
 		if (( ! paused )); then
 			remaining=$((end_time - SECONDS))
 		fi
 		(( remaining < 0 )) && remaining=0
-		printf -v display '%02d:%02d' "$((remaining / 60))" "$((remaining % 60))"
-		filled=$(( ($2 - remaining) * 20 / $2 ))
-		printf -v bar '%*s' "$filled" ''
-		bar=${bar// /#}
-		printf -v empty '%*s' "$((20 - filled))" ''
-		bar="${bar}${empty// /-}"
-		if (( paused )); then
-			status='PAUSED'
-		else
-			status='IN PROGRESS'
-		fi
-		render_line "$label_row" 'T U I - P O M O D O R O' "$dim_color"
-		render_line "$((label_row + 1))" "-- $label --" "$phase_color"
-		render_line "$((label_row + 2))" "$display" "$bold_color"
-		render_line "$((label_row + 3))" "[$bar]" "$phase_color"
-		render_line "$((label_row + 4))" "$status" "$dim_color"
-		if (( paused )); then
-			render_line "$((label_row + 6))" '[Space] Resume   [r] Reset' "$reset_color"
-		else
-			render_line "$((label_row + 6))" '[Space] Pause    [r] Reset' "$reset_color"
-		fi
-		if [[ $label == Work ]]; then
-			render_line "$((label_row + 7))" '[b] Break   [q] Quit' "$dim_color"
-		else
-			render_line "$((label_row + 7))" '[q] Quit' "$dim_color"
-		fi
+		render_countdown "$label" "$remaining" "$duration" "$paused"
 		(( remaining == 0 )) && break
 
 		if (( paused )); then
@@ -91,7 +115,7 @@ countdown() {
 		if (( read_status != 0 )); then
 			continue
 		fi
-		case $key in
+		case $key in # handle key press actions
 			' ')
 				if (( paused )); then
 					end_time=$((SECONDS + remaining))
@@ -103,7 +127,7 @@ countdown() {
 				fi
 				;;
 			r|R)
-				remaining=$2
+				remaining=$duration
 				end_time=$((SECONDS + remaining))
 				;;
 			b|B)
@@ -113,7 +137,7 @@ countdown() {
 						(( remaining < 0 )) && remaining=0
 					fi
 					if (( remaining > 0 )); then
-						countdown 'Break' 300 || return 1
+						countdown 'Break' "$break_seconds" || return 1
 						end_time=$((SECONDS + remaining))
 						printf '\033[2J\033[H'
 					fi
@@ -136,6 +160,8 @@ if [[ -t 1 && ${TERM:-dumb} != dumb && ! -v NO_COLOR ]]; then
 	break_color=$'\033[1;33m'
 fi
 
+
+# display the welcome screen with session and break information
 show_welcome() {
 	local welcome_row=$(( (rows - 13) / 2 ))
 	local line
@@ -154,7 +180,7 @@ show_welcome() {
 
 	render_line "$((welcome_row + 1))" 'A LITTLE TIME FOR WHAT MATTERS' "$dim_color"
 	render_line "$((welcome_row + 3))" "WORK SESSION   $session_minutes MIN" "$bold_color"
-	render_line "$((welcome_row + 4))" 'BREAK          5 MIN' "$dim_color"
+	render_line "$((welcome_row + 4))" "BREAK          $((break_seconds / 60)) MIN" "$dim_color"
 	render_line "$((welcome_row + 6))" '[ Enter ]  START TIMER' "$work_color"
 	render_line "$((welcome_row + 8))" '[e] Edit session     [q] Quit' "$dim_color"
 }
@@ -184,7 +210,7 @@ show_welcome
 while IFS= read -rsn1 key; do
 	case $key in
 		'')
-			if countdown 'Work' "$((session_minutes * 60))" && countdown 'Break' 300; then
+			if countdown 'Work' "$((session_minutes * 60))" && countdown 'Break' "$break_seconds"; then
 				printf '\033[2J\033[H'
 				render_line "$((rows / 2 > 0 ? rows / 2 : 1))" 'BREAK COMPLETE' "$break_color"
 			fi
