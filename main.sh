@@ -24,20 +24,24 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-center_line() {
-	local text=$1
-	local padding=$(( (columns - ${#text}) / 2 ))
-	(( padding < 0 )) && padding=0
-	printf '%*s%s\n' "$padding" '' "$text"
+render_line() {
+	local row=$1 text=$2 color=$3 padding
+	(( row > rows )) && return
+	text=${text:0:columns}
+	padding=$(( (columns - ${#text}) / 2 ))
+	_cursor_to "$row" 1
+	printf '\033[2K%*s%s%s%s' "$padding" '' "$color" "$text" "$reset_color"
 }
 
 countdown() {
 	local label=$1
 	local end_time=$((SECONDS + $2))
-	local remaining=$2 display key read_status
+	local remaining=$2 display key read_status filled empty bar status phase_color
 	local paused=0
-	local label_row=$(( (rows - 2) / 2 ))
+	local label_row=$(( (rows - 8) / 2 ))
 	(( label_row < 1 )) && label_row=1
+	phase_color=$work_color
+	[[ $label == Break ]] && phase_color=$break_color
 
 	printf '\033[2J\033[H'
 
@@ -47,23 +51,30 @@ countdown() {
 		fi
 		(( remaining < 0 )) && remaining=0
 		printf -v display '%02d:%02d' "$((remaining / 60))" "$((remaining % 60))"
-		_cursor_to "$label_row" 1
-		printf '\033[2K'
-		center_line "$label"
-		_cursor_to "$((label_row + 1))" 1
-		printf '\033[2K'
-		center_line "$display"
-		_cursor_to "$((label_row + 2))" 1
-		printf '\033[2K'
+		filled=$(( ($2 - remaining) * 20 / $2 ))
+		printf -v bar '%*s' "$filled" ''
+		bar=${bar// /#}
+		printf -v empty '%*s' "$((20 - filled))" ''
+		bar="${bar}${empty// /-}"
 		if (( paused )); then
-			center_line '[Space: Resume]  [r: Reset]  [q: Quit]'
+			status='PAUSED'
 		else
-			center_line '[Space: Stop]  [r: Reset]  [q: Quit]'
+			status='IN PROGRESS'
+		fi
+		render_line "$label_row" 'T U I - P O M O D O R O' "$dim_color"
+		render_line "$((label_row + 1))" "-- $label --" "$phase_color"
+		render_line "$((label_row + 2))" "$display" "$bold_color"
+		render_line "$((label_row + 3))" "[$bar]" "$phase_color"
+		render_line "$((label_row + 4))" "$status" "$dim_color"
+		if (( paused )); then
+			render_line "$((label_row + 6))" '[Space] Resume   [r] Reset' "$reset_color"
+		else
+			render_line "$((label_row + 6))" '[Space] Pause    [r] Reset' "$reset_color"
 		fi
 		if [[ $label == Work ]]; then
-			_cursor_to "$((label_row + 3))" 1
-			printf '\033[2K'
-			center_line '[b: Take a break]'
+			render_line "$((label_row + 7))" '[b] Break   [q] Quit' "$dim_color"
+		else
+			render_line "$((label_row + 7))" '[q] Quit' "$dim_color"
 		fi
 		(( remaining == 0 )) && break
 
@@ -116,24 +127,36 @@ countdown() {
 columns=$(tput cols 2>/dev/null || printf '80')
 rows=$(tput lines 2>/dev/null || printf '24')
 session_minutes=30
+reset_color='' bold_color='' dim_color='' work_color='' break_color=''
+if [[ -t 1 && ${TERM:-dumb} != dumb && ! -v NO_COLOR ]]; then
+	reset_color=$'\033[0m'
+	bold_color=$'\033[1m'
+	dim_color=$'\033[2m'
+	work_color=$'\033[1;36m'
+	break_color=$'\033[1;33m'
+fi
 
 show_welcome() {
+	local welcome_row=$(( (rows - 13) / 2 ))
+	local line
+	(( welcome_row < 1 )) && welcome_row=1
 	printf '\033[2J\033[H'
-	for ((line = 0; line < (rows - 10) / 2; line++)); do
-		printf '\n'
-	done
 
-	if (( columns >= 80 )); then
+	if (( columns >= 80 && rows >= 16 )); then
 		for line in "${title[@]}"; do
-			center_line "$line"
+			render_line "$welcome_row" "$line" "$work_color"
+			((welcome_row++))
 		done
 	else
-		center_line 'TUI-Pomodoro'
+		render_line "$welcome_row" 'TUI-POMODORO' "$work_color"
+		((welcome_row++))
 	fi
 
-	printf '\n\n'
-	center_line '[ Start Timer ]'
-	center_line "Session: $session_minutes minutes  [e: Edit]"
+	render_line "$((welcome_row + 1))" 'A LITTLE TIME FOR WHAT MATTERS' "$dim_color"
+	render_line "$((welcome_row + 3))" "WORK SESSION   $session_minutes MIN" "$bold_color"
+	render_line "$((welcome_row + 4))" 'BREAK          5 MIN' "$dim_color"
+	render_line "$((welcome_row + 6))" '[ Enter ]  START TIMER' "$work_color"
+	render_line "$((welcome_row + 8))" '[e] Edit session     [q] Quit' "$dim_color"
 }
 
 edit_session_length() {
@@ -163,7 +186,7 @@ while IFS= read -rsn1 key; do
 		'')
 			if countdown 'Work' "$((session_minutes * 60))" && countdown 'Break' 300; then
 				printf '\033[2J\033[H'
-				center_line 'Break complete'
+				render_line "$((rows / 2 > 0 ? rows / 2 : 1))" 'BREAK COMPLETE' "$break_color"
 			fi
 			break
 			;;
