@@ -5,6 +5,9 @@ if [[ ! -t 0 || ! -t 1 ]]; then
 	exit 1
 fi
 
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source "$script_dir/lib/prompts.bash"
+
 title=(
 	'TTTTT U   U III        PPPP                           _                 '
 	'  T   U   U  I         P   P  ___  _ __ ___   ___   __| | ___  _ __ ___ '
@@ -14,7 +17,8 @@ title=(
 )
 
 cleanup() {
-	printf '\033[?25h\033[0m\n'
+	_cursor_blink_on
+	printf '\033[0m\n'
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -27,10 +31,35 @@ center_line() {
 	printf '%*s%s\n' "$padding" '' "$text"
 }
 
+countdown() {
+	local label=$1
+	local end_time=$((SECONDS + $2))
+	local remaining display
+	local label_row=$(( (rows - 2) / 2 ))
+	(( label_row < 1 )) && label_row=1
+
+	printf '\033[2J\033[H'
+
+	while :; do
+		remaining=$((end_time - SECONDS))
+		(( remaining < 0 )) && remaining=0
+		printf -v display '%02d:%02d' "$((remaining / 60))" "$((remaining % 60))"
+		_cursor_to "$label_row" 1
+		printf '\033[2K'
+		center_line "$label"
+		_cursor_to "$((label_row + 1))" 1
+		printf '\033[2K'
+		center_line "$display"
+		(( remaining == 0 )) && break
+		sleep 1
+	done
+}
+
 columns=$(tput cols 2>/dev/null || printf '80')
 rows=$(tput lines 2>/dev/null || printf '24')
 
-printf '\033[2J\033[H\033[?25l'
+printf '\033[2J\033[H'
+_cursor_blink_off
 for ((line = 0; line < (rows - 8) / 2; line++)); do
 	printf '\n'
 done
@@ -48,6 +77,13 @@ center_line '[ Start Timer ]'
 
 while IFS= read -rsn1 key; do
 	case $key in
-		''|q|Q) break ;;
+		'')
+			countdown 'Work' 1800
+			countdown 'Break' 300
+			printf '\033[2J\033[H'
+			center_line 'Break complete'
+			break
+			;;
+		q|Q) break ;;
 	esac
 done
