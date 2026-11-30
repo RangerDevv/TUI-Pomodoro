@@ -34,14 +34,17 @@ center_line() {
 countdown() {
 	local label=$1
 	local end_time=$((SECONDS + $2))
-	local remaining display
+	local remaining=$2 display key read_status
+	local paused=0
 	local label_row=$(( (rows - 2) / 2 ))
 	(( label_row < 1 )) && label_row=1
 
 	printf '\033[2J\033[H'
 
 	while :; do
-		remaining=$((end_time - SECONDS))
+		if (( ! paused )); then
+			remaining=$((end_time - SECONDS))
+		fi
 		(( remaining < 0 )) && remaining=0
 		printf -v display '%02d:%02d' "$((remaining / 60))" "$((remaining % 60))"
 		_cursor_to "$label_row" 1
@@ -50,8 +53,41 @@ countdown() {
 		_cursor_to "$((label_row + 1))" 1
 		printf '\033[2K'
 		center_line "$display"
+		_cursor_to "$((label_row + 2))" 1
+		printf '\033[2K'
+		if (( paused )); then
+			center_line '[Space: Resume]  [q: Quit]'
+		else
+			center_line '[Space: Stop]  [q: Quit]'
+		fi
 		(( remaining == 0 )) && break
-		sleep 1
+
+		if (( paused )); then
+			IFS= read -rsn1 key
+			read_status=$?
+		else
+			IFS= read -rsn1 -t 1 key
+			read_status=$?
+		fi
+		if (( read_status == 1 )); then
+			return 1
+		fi
+		if (( read_status != 0 )); then
+			continue
+		fi
+		case $key in
+			' ')
+				if (( paused )); then
+					end_time=$((SECONDS + remaining))
+					paused=0
+				else
+					remaining=$((end_time - SECONDS))
+					(( remaining < 0 )) && remaining=0
+					paused=1
+				fi
+				;;
+			q|Q) return 1 ;;
+		esac
 	done
 }
 
@@ -78,10 +114,10 @@ center_line '[ Start Timer ]'
 while IFS= read -rsn1 key; do
 	case $key in
 		'')
-			countdown 'Work' 1800
-			countdown 'Break' 300
-			printf '\033[2J\033[H'
-			center_line 'Break complete'
+			if countdown 'Work' 1800 && countdown 'Break' 300; then
+				printf '\033[2J\033[H'
+				center_line 'Break complete'
+			fi
 			break
 			;;
 		q|Q) break ;;

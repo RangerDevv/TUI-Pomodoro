@@ -14,7 +14,7 @@ Bash
 Bash TUI toolkit
 
 ## Running
-Run `bash main.sh` in a terminal and press Enter to start a 30-minute work session followed by a 5-minute break. Press Ctrl+C to stop the timer.
+Run `bash main.sh` in a terminal and press Enter to start a 30-minute work session followed by a 5-minute break. Press Space to stop or resume the timer, or `q` to quit.
 
 The prompt module from [Bash TUI Toolkit](https://github.com/timo-reymann/bash-tui-toolkit) version 1.10.3 is included in `lib/`, so no download is needed at runtime.
 
