@@ -56,9 +56,9 @@ countdown() {
 		_cursor_to "$((label_row + 2))" 1
 		printf '\033[2K'
 		if (( paused )); then
-			center_line '[Space: Resume]  [q: Quit]'
+			center_line '[Space: Resume]  [r: Reset]  [q: Quit]'
 		else
-			center_line '[Space: Stop]  [q: Quit]'
+			center_line '[Space: Stop]  [r: Reset]  [q: Quit]'
 		fi
 		if [[ $label == Work ]]; then
 			_cursor_to "$((label_row + 3))" 1
@@ -90,6 +90,10 @@ countdown() {
 					(( remaining < 0 )) && remaining=0
 					paused=1
 				fi
+				;;
+			r|R)
+				remaining=$2
+				end_time=$((SECONDS + remaining))
 				;;
 			b|B)
 				if [[ $label == Work ]]; then
