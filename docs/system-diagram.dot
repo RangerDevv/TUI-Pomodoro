@@ -1,0 +1,28 @@
+digraph pomodoro {
+    graph [rankdir=LR, bgcolor="white", pad=0.3, nodesep=0.45, ranksep=0.7];
+    node [shape=box, style="rounded,filled", fontname="Sans", fontsize=12, color="#526466", fillcolor="#f1f7f5", margin="0.16,0.12"];
+    edge [fontname="Sans", fontsize=10, color="#526466"];
+
+    user [label="User\nTerminal keyboard"];
+    welcome [label="Welcome screen\nSet work duration or start"];
+    work [label="Work countdown\nIn-memory timer state"];
+    extra_break [label="On-demand break\n5 minutes"];
+    final_break [label="Automatic break\n5 minutes"];
+    complete [label="Break complete\nExit"];
+    display [label="Terminal display\nCountdown, progress, controls"];
+    toolkit [label="Bundled Bash TUI Toolkit\nCursor positioning and visibility"];
+
+    user -> welcome;
+    welcome -> work [label="Enter"];
+    work -> extra_break [label="b"];
+    extra_break -> work [label="resume remaining work"];
+    work -> final_break [label="work completes"];
+    final_break -> complete;
+    user -> work [label="Space / r / q", constraint=false];
+    user -> extra_break [label="Space / r / q", constraint=false];
+    user -> final_break [label="Space / r / q", constraint=false];
+    work -> display [style=dashed, label="render", constraint=false];
+    extra_break -> display [style=dashed, constraint=false];
+    final_break -> display [style=dashed, constraint=false];
+    toolkit -> display [style=dashed, label="cursor helpers", constraint=false];
+}

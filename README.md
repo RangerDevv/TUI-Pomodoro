@@ -1,25 +1,56 @@
 # TUI-Pomodoro
 
-## Project Goal
-Create a simple easy to use pomodoro TUI application in Bash
+A simple Bash terminal timer for focused work sessions and breaks.
 
-## MVP Scope
-Ability to start a pomodoro session of 30 minutes and a break of 5 minutes and the ability to start/stop/reset the timer.
+## The Problem
 
-## Future Plans
-Customization for the application, notifications, sound effects 
+It can be difficult to keep track of focused work and regular breaks without interrupting your workflow. TUI-Pomodoro aims to provide a small, keyboard-driven timer that runs directly in a terminal.
+
+## How It Works
+
+The welcome screen starts a 30-minute work session by default, or lets you choose a duration from 1 to 999 minutes. The terminal displays the remaining time and progress while the Bash countdown loop handles keyboard input. When work ends, a five-minute break starts automatically and the program exits after it completes.
+
+During work, you can also start a five-minute break with `b`; afterward, the work timer returns to its remaining time. Space pauses or resumes the current timer, `r` resets the current phase, and `q` exits. Resetting preserves the running or paused state.
+
+![System diagram showing the welcome screen, work timer, optional and automatic breaks, and terminal rendering](docs/system-diagram.svg)
+
+The diagram source is [docs/system-diagram.dot](docs/system-diagram.dot).
 
 ## Tech Stack
-Bash
-Bash TUI toolkit
 
-## Running
-Run `bash main.sh` in a terminal and press Enter to start a work session followed by a 5-minute break. Work sessions default to 30 minutes; press `e` on the welcome screen to set a length from 1 to 999 minutes. Press Space to stop or resume the timer, `r` to reset the current work or break countdown, or `q` to quit. Resetting preserves whether the timer is stopped or running. During work, press `b` to take an additional 5-minute break and then return to the remaining work time.
+- **Language:** Bash 4.2.
+- **Library:** [Bash TUI Toolkit](https://github.com/timo-reymann/bash-tui-toolkit) 1.10.3 prompt module, bundled in [lib/prompts.bash](lib/prompts.bash) for cursor positioning and visibility.
+- **External tools:** Git to clone the repository, a terminal.
 
-The prompt module from [Bash TUI Toolkit](https://github.com/timo-reymann/bash-tui-toolkit) version 1.10.3 is included in `lib/`, so no download is needed at runtime.
+## Setup And Run
 
-## Eisenhower Matrix & System Diagram
- 
+1. Install Git, Bash, and open terminal.
+
+2. Clone the repository and enter its directory:
+
+	```sh
+	git clone https://github.com/RangerDevv/TUI-Pomodoro.git
+	cd TUI-Pomodoro
+	```
+
+3. Run the application in an interactive terminal:
+
+	```sh
+	bash main.sh
+	```
+
+## Roadmap
+
+- [x] Create a terminal welcome screen.
+- [x] Add work and automatic break countdowns.
+- [x] Add pause, resume, reset, and quit controls.
+- [x] Allow on-demand breaks that preserve remaining work time.
+- [x] Allow users to configure the work-session length.
+- [x] Add a progress display and terminal UI styling.
+- [ ] Add notifications and sound effects.
+- [ ] Allow users to configure break lengths and other preferences.
+
+## Original Planning Matrix 
 |                | **Urgent**                  | **Not Urgent**              |
 |----------------|-----------------------------|-----------------------------|
 | **Important**  | **Do - (Your MVP)**         | **Schedule - (For V2.0+)**  |
@@ -30,6 +61,3 @@ The prompt module from [Bash TUI Toolkit](https://github.com/timo-reymann/bash-t
 |                   | • Making the UI Pretty| • Custom notification sounds |
 |                   | • Notifications | • Custom color pallet selector |
 |                   | • Sound effects | • Preset timers |
-
-
-![alt text](image.png)
