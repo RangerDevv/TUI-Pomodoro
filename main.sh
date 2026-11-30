@@ -111,32 +111,61 @@ countdown() {
 
 columns=$(tput cols 2>/dev/null || printf '80')
 rows=$(tput lines 2>/dev/null || printf '24')
+session_minutes=30
 
-printf '\033[2J\033[H'
-_cursor_blink_off
-for ((line = 0; line < (rows - 8) / 2; line++)); do
-	printf '\n'
-done
-
-if (( columns >= 80 )); then
-	for line in "${title[@]}"; do
-		center_line "$line"
+show_welcome() {
+	printf '\033[2J\033[H'
+	for ((line = 0; line < (rows - 10) / 2; line++)); do
+		printf '\n'
 	done
-else
-	center_line 'TUI-Pomodoro'
-fi
 
-printf '\n\n'
-center_line '[ Start Timer ]'
+	if (( columns >= 80 )); then
+		for line in "${title[@]}"; do
+			center_line "$line"
+		done
+	else
+		center_line 'TUI-Pomodoro'
+	fi
+
+	printf '\n\n'
+	center_line '[ Start Timer ]'
+	center_line "Session: $session_minutes minutes  [e: Edit]"
+}
+
+edit_session_length() {
+	local input
+	while :; do
+		printf '\nSession length in minutes (1-999, Enter to cancel): '
+		_cursor_blink_on
+		if ! IFS= read -r input; then
+			_cursor_blink_off
+			return 1
+		fi
+		_cursor_blink_off
+		[[ -z $input ]] && return 0
+		if [[ $input =~ ^[0-9]{1,3}$ ]] && (( 10#$input >= 1 )); then
+			session_minutes=$((10#$input))
+			return 0
+		fi
+		printf 'Enter a whole number from 1 to 999.\n'
+	done
+}
+
+_cursor_blink_off
+show_welcome
 
 while IFS= read -rsn1 key; do
 	case $key in
 		'')
-			if countdown 'Work' 1800 && countdown 'Break' 300; then
+			if countdown 'Work' "$((session_minutes * 60))" && countdown 'Break' 300; then
 				printf '\033[2J\033[H'
 				center_line 'Break complete'
 			fi
 			break
+			;;
+		e|E)
+			edit_session_length || break
+			show_welcome
 			;;
 		q|Q) break ;;
 	esac
